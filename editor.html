@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JellyMerge — Level Editor</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: #1D1B47;
+            color: #e2e8f0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── Header ── */
+        header {
+            background: #12103a;
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            border-bottom: 2px solid #312e81;
+        }
+        header h1 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: 1px;
+        }
+        .header-hint {
+            color: #64748b;
+            font-size: 12px;
+        }
+        .back-link {
+            margin-left: auto;
+            color: #818cf8;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 6px 14px;
+            border: 1px solid #3730a3;
+            border-radius: 8px;
+            transition: background 0.15s;
+        }
+        .back-link:hover { background: #312e81; }
+
+        /* ── Main layout ── */
+        main {
+            flex: 1;
+            display: flex;
+            gap: 28px;
+            padding: 28px;
+            align-items: flex-start;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        /* ── Grid ── */
+        #grid-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+        #grid-container {
+            display: grid;
+            gap: 3px;
+            background: #0f0e2e;
+            padding: 10px;
+            border-radius: 12px;
+            border: 2px solid #312e81;
+            user-select: none;
+        }
+        .grid-cell {
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: crosshair;
+            position: relative;
+            transition: filter 0.1s;
+            border: 2px solid transparent;
+        }
+        .grid-cell:hover { filter: brightness(1.25); }
+        #grid-coords {
+            color: #4b5563;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+        }
+
+        /* ── Right panel ── */
+        #panel {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            min-width: 260px;
+            max-width: 300px;
+        }
+
+        .panel-card {
+            background: #12103a;
+            border: 1px solid #312e81;
+            border-radius: 12px;
+            padding: 16px;
+        }
+        .panel-card h3 {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #818cf8;
+            margin-bottom: 12px;
+        }
+
+        /* ── Palette ── */
+        .palette-section { margin-bottom: 10px; }
+        .palette-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+        .palette-row {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .tool-btn, .ice-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: transform 0.1s, border-color 0.1s, filter 0.1s;
+        }
+        .tool-btn:hover, .ice-btn:hover { filter: brightness(1.2); }
+        .tool-btn.active  { border-color: #f0f !important; transform: scale(1.1); }
+        .ice-btn {
+            background: #1e1c4a;
+            color: #cffafe;
+            font-size: 11px;
+            width: auto;
+            padding: 0 8px;
+            flex: 1;
+        }
+        .ice-btn.active { border-color: #0ea5e9 !important; }
+
+        /* ── Settings ── */
+        .field { margin-bottom: 10px; }
+        .field label {
+            display: block;
+            font-size: 11px;
+            color: #94a3b8;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .field input {
+            width: 100%;
+            background: #1a1854;
+            border: 1px solid #312e81;
+            border-radius: 8px;
+            color: #e2e8f0;
+            padding: 8px 12px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.15s;
+        }
+        .field input:focus { border-color: #818cf8; }
+
+        /* ── Action buttons ── */
+        .action-btn {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: none;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+            transition: filter 0.1s, transform 0.1s;
+        }
+        .action-btn:hover  { filter: brightness(1.15); }
+        .action-btn:active { transform: scale(0.97); }
+        .btn-save     { background: #4f46e5; color: #fff; }
+        .btn-load     { background: #0369a1; color: #fff; }
+        .btn-clear    { background: #7f1d1d; color: #fca5a5; }
+        .btn-walls    { background: #312e81; color: #c7d2fe; }
+        .btn-automap  { background: #854d0e; color: #fef08a; }
+        .amaze-row    { display:flex; gap:6px; align-items:stretch; margin-bottom:6px; }
+        .amaze-row .action-btn { margin-bottom:0; flex:1; }
+        .amaze-max-wrap {
+            display:flex; flex-direction:column; align-items:center; justify-content:center;
+            gap:2px; flex-shrink:0;
+        }
+        .amaze-max-wrap label {
+            font-size:9px; color:#64748b; text-transform:uppercase; letter-spacing:0.5px; white-space:nowrap;
+        }
+        .amaze-max-wrap input {
+            width:52px; background:#1a1854; border:1px solid #312e81; border-radius:6px;
+            color:#e2e8f0; padding:5px 6px; font-size:13px; outline:none; text-align:center;
+        }
+        .amaze-max-wrap input:focus { border-color:#818cf8; }
+
+        /* ── Shortcut hint ── */
+        .shortcuts {
+            font-size: 11px;
+            color: #4b5563;
+            line-height: 1.8;
+        }
+        .shortcuts kbd {
+            background: #1e1c4a;
+            border: 1px solid #3730a3;
+            border-radius: 4px;
+            padding: 1px 5px;
+            font-size: 10px;
+            color: #818cf8;
+            font-family: monospace;
+        }
+
+        /* ── Stats panel (left) ── */
+        #stats-panel {
+            background: #12103a;
+            border: 1px solid #312e81;
+            border-radius: 12px;
+            padding: 14px 12px;
+            min-width: 130px;
+            align-self: flex-start;
+        }
+        #stats-panel h3 {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #818cf8;
+            margin-bottom: 10px;
+        }
+        .stat-row {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin-bottom: 7px;
+        }
+        .stat-dot {
+            width: 13px;
+            height: 13px;
+            border-radius: 3px;
+            flex-shrink: 0;
+        }
+        .stat-count {
+            font-size: 14px;
+            font-weight: 800;
+            color: #e2e8f0;
+            min-width: 14px;
+        }
+        .stat-badge {
+            font-size: 10px;
+            font-weight: 700;
+            padding: 1px 6px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .stat-badge.ok      { background: rgba(34,197,94,.15); color: #86efac; }
+        .stat-badge.extra   { background: rgba(239,68,68,.2);  color: #fca5a5; }
+        .stat-badge.missing { background: rgba(251,191,36,.15); color: #fde68a; }
+        #stats-empty {
+            color: #4b5563;
+            font-size: 11px;
+        }
+
+        /* ── Notification toast ── */
+        #notification {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            padding: 10px 24px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 14px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s, transform 0.3s;
+            z-index: 999;
+            color: #fff;
+        }
+
+        /* ── ShapeTest Modal ── */
+        .btn-shapetest { background: #065f46; color: #6ee7b7; }
+        #shapetest-modal {
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.75);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 900;
+        }
+        .st-popup {
+            background: #12103a;
+            border: 2px solid #312e81;
+            border-radius: 16px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            max-width: 90vw;
+            max-height: 90vh;
+            overflow: auto;
+        }
+        .st-header {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 16px; flex-wrap: wrap;
+        }
+        .st-title { font-size: 13px; font-weight: 700; color: #818cf8; letter-spacing: 1px; text-transform: uppercase; }
+        .st-hint  { font-size: 11px; color: #64748b; flex: 1; }
+        .st-close { background: #1e1c4a; border: 1px solid #3730a3; color: #94a3b8; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 14px; }
+        .st-close:hover { background: #312e81; }
+        #shapetest-grid {
+            display: grid;
+            gap: 3px;
+            background: #0f0e2e;
+            padding: 10px;
+            border-radius: 10px;
+            border: 1px solid #312e81;
+            user-select: none;
+        }
+        .st-cell {
+            border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; font-weight: 900;
+            cursor: pointer;
+            background: #1a1854;
+            transition: background 0.08s;
+            border: 1px solid transparent;
+        }
+        .st-cell.st-wall     { background: #4E42AE; cursor: default; }
+        .st-cell.st-selected { background: #6366f1; border-color: #a5b4fc; }
+        .st-cell.st-dest     { background: #15803d; border-color: #4ade80; }
+        .st-cell.st-path     { background: rgba(34,197,94,0.15); color: #4ade80; border-color: rgba(74,222,128,0.25); }
+        .st-cell:not(.st-wall):hover { border-color: #818cf8; }
+        #st-info { font-size: 12px; color: #94a3b8; text-align: center; min-height: 18px; padding: 4px 0; }
+        .st-legend { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; font-size: 10px; color: #64748b; }
+        .st-ld { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 4px; vertical-align: middle; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🎮 JellyMerge — Level Editor</h1>
+    <span class="header-hint">Levellerini oluştur, kaydet ve oyna</span>
+    <a class="back-link" href="index.html">← Oyuna Dön</a>
+</header>
+
+<main>
+    <!-- Renk İstatistikleri (sol) -->
+    <div id="stats-panel">
+        <h3>Renk Sayıları</h3>
+        <div id="stats-list"><div id="stats-empty">Henüz blok yok</div></div>
+    </div>
+
+    <!-- Grid alanı -->
+    <div id="grid-wrapper">
+        <div id="grid-container"></div>
+        <div id="grid-coords">Hücreye tıkla veya sürükle ile boya</div>
+    </div>
+
+    <!-- Sağ panel -->
+    <aside id="panel">
+        <!-- Araçlar -->
+        <div class="panel-card">
+            <h3>Araçlar</h3>
+            <div id="palette"></div>
+        </div>
+
+        <!-- Level ayarları -->
+        <div class="panel-card">
+            <h3>Level Bilgisi</h3>
+            <div class="field">
+                <label>Level Adı</label>
+                <input id="level-name" type="text" value="Özel Level" placeholder="Level adını gir..." maxlength="40">
+            </div>
+            <div class="field">
+                <label>Süre (saniye)</label>
+                <input id="level-time" type="number" value="60" min="5" max="999">
+            </div>
+            <div class="field">
+                <label>Grid Boyutu (Sütun × Satır)</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <input id="grid-cols" type="number" value="8" min="2" max="24" style="flex:1;">
+                    <span style="color:#64748b;font-size:13px;font-weight:700;">×</span>
+                    <input id="grid-rows" type="number" value="8" min="2" max="24" style="flex:1;">
+                    <button id="btn-resize" title="Boyutu Uygula" style="flex-shrink:0;padding:8px 12px;border-radius:8px;border:1px solid #312e81;background:#1e3a5f;color:#7dd3fc;font-size:13px;font-weight:700;cursor:pointer;">✓</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- İşlemler -->
+        <div class="panel-card">
+            <h3>İşlemler</h3>
+            <button class="action-btn btn-shapetest" id="btn-shapetest">🔬 ShapeTest</button>
+            <button class="action-btn btn-save"  id="btn-save" >💾 Kaydet (.json)</button>
+            <button class="action-btn btn-load"  id="btn-load" >📂 Yükle (.json)</button>
+            <button class="action-btn btn-clear" id="btn-clear">🗑️ Temizle</button>
+        </div>
+
+        <!-- Kısayollar -->
+        <div class="panel-card">
+            <h3>Kısayollar</h3>
+            <div class="shortcuts">
+                <kbd>1</kbd> Duvar &nbsp; <kbd>2</kbd> Boş<br>
+                <kbd>3</kbd> Yeşil &nbsp; <kbd>4</kbd> Mavi<br>
+                <kbd>5</kbd> Kırmızı &nbsp; <kbd>6</kbd> Mor &nbsp; <kbd>7</kbd> Sarı<br>
+                <kbd>Esc</kbd> Boş seç
+            </div>
+        </div>
+    </aside>
+</main>
+
+<!-- ShapeTest Modal -->
+<div id="shapetest-modal" onclick="_closeShapeTest()">
+    <div class="st-popup" onclick="event.stopPropagation()">
+        <div class="st-header">
+            <span class="st-title">🔬 ShapeTest</span>
+            <span class="st-hint">Hücrenin üzerine gel → kayarak ulaşılabilecek hücreler gösterilir</span>
+            <button class="st-close" onclick="_closeShapeTest()">✕ Kapat</button>
+        </div>
+        <div id="shapetest-grid"></div>
+        <div id="st-info">Bir hücrenin üzerine gel</div>
+        <div class="st-legend">
+            <span><span class="st-ld" style="background:#15803d;border:1px solid #4ade80;"></span>Varış noktası</span>
+            <span><span class="st-ld" style="background:rgba(34,197,94,0.2);border:1px solid rgba(74,222,128,0.3);"></span>Geçiş yolu (•)</span>
+            <span><span class="st-ld" style="background:#6366f1;border:1px solid #a5b4fc;"></span>Seçili hücre</span>
+            <span><span class="st-ld" style="background:#4E42AE;"></span>Duvar</span>
+        </div>
+    </div>
+</div>
+
+<div id="notification"></div>
+
+<script src="js/editor.js"></script>
+</body>
+</html>

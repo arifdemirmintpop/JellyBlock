@@ -1,0 +1,11 @@
+{
+  "name": "Özel Level",
+  "time": 60,
+  "grid": [
+    "RGRG . RRBB",
+    "YRYR GGPP YYBB",
+    "GBGB . RGRG",
+    "RBRB YYRR PPBB",
+    "BBRR . GRGB"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "Özel Level",
+  "time": 60,
+  "grid": [
+    "W W W W W W W W",
+    "W . GBGB . . . . W",
+    "W . . . . . . W",
+    "W . . . . BBGG . W",
+    "W . . . . . . W",
+    "W . . . . . . W",
+    "W . . . . . . W",
+    "W W W W W W W W"
+  ]
+}

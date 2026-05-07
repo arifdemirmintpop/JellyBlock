@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Pudding 3D - Ice Blockers & 10 Levels</title>
+    <style>
+        body {
+            display: flex; flex-direction: row; align-items: center; justify-content: center;
+            height: 100vh; margin: 0;
+            background-color: #1D1B47; 
+            background-image: linear-gradient(to bottom, #1D1B47 0%, #382F82 50%, #1D1B47 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: white; overflow: hidden; user-select: none;
+        }
+
+        /* --- SOL MENÜ --- */
+        #sidebar {
+            position: absolute; left: 40px; top: 50%; transform: translateY(-50%);
+            width: 240px; background: #1e1b4b; padding: 20px; border-radius: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.6); border: 2px solid #312e81;
+            display: flex; flex-direction: column; gap: 10px; z-index: 50;
+            max-height: 80vh; /* Çok bölüm olacağı için yükseklik sınırı */
+        }
+        #sidebar h2 { margin: 0 0 10px 0; font-size: 24px; color: #ffea00; text-align: center; border-bottom: 2px solid #312e81; padding-bottom: 10px; }
+        
+        #level-list {
+            display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-right: 5px;
+        }
+        /* Scrollbar stillendirme */
+        #level-list::-webkit-scrollbar { width: 6px; }
+        #level-list::-webkit-scrollbar-thumb { background-color: #4338ca; border-radius: 4px; }
+        
+        .level-btn {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #312e81; padding: 12px 15px; border-radius: 12px; flex-shrink: 0;
+            cursor: pointer; transition: all 0.2s; border: 2px solid transparent; color: white; font-weight: bold; font-size: 15px;
+        }
+        .level-btn:hover { background: #4338ca; transform: translateX(4px); border-color: #ffea00; }
+        .level-btn .play-icon { background: #ffea00; color: #1e1b4b; padding: 4px 8px; border-radius: 8px; font-size: 11px; text-transform: uppercase; font-weight: 900;}
+
+        /* --- TELEFON ÇERÇEVESİ --- */
+        #phone-container {
+            position: relative; width: 360px; height: 740px;
+            border: 14px solid #000; border-radius: 40px;
+            background: #1e1b4b;
+            box-shadow: 0 0 0 2px #312e81, 0 30px 60px rgba(0,0,0,0.8);
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+        #phone-container::before {
+            content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+            width: 130px; height: 28px; background: #000;
+            border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; z-index: 30;
+        }
+
+        /* --- TELEFON ÜST BARI --- */
+        #phone-header {
+            position: relative; display: flex; align-items: center; justify-content: center;
+            height: 90px; background: #0f172a; border-bottom: 3px solid #1e3a8a; z-index: 20;
+            box-sizing: border-box; padding-top: 15px;
+        }
+        #level-indicator { 
+            position: absolute; left: 20px; top: 50%; transform: translateY(-30%);
+            color: #94a3b8; font-weight: 800; font-size: 1.1em; letter-spacing: 1px; 
+        }
+        #timer-indicator { 
+            color: #ffea00; font-weight: 900; font-size: 2.4em; font-variant-numeric: tabular-nums;
+            text-shadow: 0 0 15px rgba(255, 234, 0, 0.4); margin-top: 5px;
+        }
+        
+        #game-wrapper { position: relative; flex: 1; width: 100%; overflow: hidden; background: #1e1b4b; }
+        canvas { display: block; width: 100%; height: 100%; }
+        
+        #eyes-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        .monster-eyes { position: absolute; font-size: 22px; text-shadow: 0 3px 6px rgba(0,0,0,0.8); transition: opacity 0.2s; }
+        
+        /* YENİ: Buz Etiketi (Can) */
+        .ice-label { 
+            position: absolute; font-size: 28px; font-weight: 900; color: #cffafe;
+            text-shadow: 0 0 12px #0ea5e9, 0 3px 5px rgba(0,0,0,0.8); 
+            transition: transform 0.1s; z-index: 15;
+        }
+
+        #phone-footer { text-align: center; padding: 15px; font-size: 0.9em; font-weight: bold; color: #818cf8; background: #0f172a; border-top: 3px solid #1e3a8a;}
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="sidebar">
+        <h2>Bölümler</h2>
+        <div id="level-list"></div>
+    </div>
+
+    <div id="phone-container">
+        <div id="phone-header">
+            <div id="level-indicator">BÖLÜM 1</div>
+            <div id="timer-indicator">00:00</div>
+        </div>
+        <div id="game-wrapper">
+            <div id="eyes-layer"></div>
+        </div>
+        <div id="phone-footer">
+            KAYDIR VE PATLAT! | R: YENİLE
+        </div>
+    </div>
+
+    <script>
+        const GRID_SIZE = 8;
+        const colorHex = { 'green': 0x64dd17, 'blue': 0x2962ff, 'red': 0xff1744, 'purple': 0xd500f9, 'yellow': 0xffea00 };
+        const charToColor = { 'G': 'green', 'B': 'blue', 'R': 'red', 'P': 'purple', 'Y': 'yellow' };
+
+        // 10 BÖLÜM - Normal Harfler (G) blok, Harf+Sayı (G2) Buzlu Blok demektir.
+        const levels = [
+            [ "W W W W W W W W", "W . . . . . . W", "W . G . . . . W", "W . . . . . . W", "W . . . G . . W", "W . . . . . . W", "W . . G . . . W", "W W W W W W W W" ],
+            [ "W W . . . . W W", "W G . . . . B W", ". . W . . W . .", ". . . . . . . .", ". . . . . . . .", ". . W . . W . .", "W B . . . . G W", "W W G . . B W W" ],
+            [ "W G . . . . R W", ". . . W W . . .", ". . W W W W . .", "B . W . . W . B", ". . W . . W . .", ". . W W W W . .", ". . . W W . . .", "W R G . . B G R" ],
+            [ ". P . . . . G .", "R . . W W . . P", ". . W W W W . .", ". . W . . . . B", "B . . . . W . .", ". . W W W W . .", "G . . W W . . R", ". P B . . R G ." ],
+            [ "G . . P . . Y R", ". . W . . W . .", ". W . . . . W .", "B . . . . . . B", ". . . . . . . .", ". W . . . . W G", ". . W . . W . P", "R Y P . G Y B R" ],
+            // YENİ: LEVEL 6 (Buz ile Tanışma)
+            [ "W W W W W W W W", "W G . . . . G W", "W . . . . . . W", "W . W B1. W . W", "W . W . . W . W", "W . . B . . B W", "W . G . . . . W", "W W W W W W W W" ],
+            // YENİ: LEVEL 7 (Çoklu Buz)
+            [ "W W W W W W W W", "W G . P . G . W", "W . W W W W . W", "W . P2. . R . W", "W . W W W W . W", "W R . . . R . W", "W . G . P . . W", "W W W W W W W W" ],
+            // YENİ: LEVEL 8 (Buz Tıkaçları)
+            [ "W W . . . . W W", "W G . B1. G . W", ". . W . . W . .", "B . . Y . . . B", ". . W . . W . .", "W R . Y2. R . W", "W . Y . Y . . W", "W W G . . R W W" ],
+            // YENİ: LEVEL 9 (Yüksek Canlı Buz)
+            [ "W G . P3. . G W", "R . W W W W . R", ". . . B . . . .", "P . W W W W . P", ". . . B . . . .", "R . W W W W . R", "W G . . . . G W", "W W W B . W W W" ],
+            // YENİ: LEVEL 10 (Usta İşi Kombo)
+            [ "W R1. G2. B1. W", "Y . W . . W . P", ". . . . . . . .", "W . W Y P W . W", ". . . . . . . .", "Y . W . . W . P", "W R . G . B . W", "W W R G B W W W" ]
+        ];
+        const levelTimes = [30, 45, 60, 60, 90, 60, 75, 90, 100, 120]; 
+
+        let currentLevel = 0, isMoving = false, walls = [], monsters = [], particles = [], trails = [];
+        let timerInterval, timeLeft = 0;
+
+        function startTimer(seconds) {
+            clearInterval(timerInterval); timeLeft = seconds; updateTimerUI();
+            timerInterval = setInterval(() => {
+                if(!isMoving) timeLeft--; updateTimerUI();
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    document.getElementById('timer-indicator').innerText = "BİTTİ!";
+                    document.getElementById('timer-indicator').style.color = "#ff1744";
+                    document.getElementById('timer-indicator').style.textShadow = "0 0 15px rgba(255, 23, 68, 0.8)";
+                    isMoving = true; setTimeout(() => loadLevel(currentLevel), 1500);
+                }
+            }, 1000);
+        }
+
+        function updateTimerUI() {
+            if(timeLeft < 0) return;
+            let m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            let s = (timeLeft % 60).toString().padStart(2, '0');
+            const timerEl = document.getElementById('timer-indicator');
+            timerEl.innerText = `${m}:${s}`;
+            if(timeLeft <= 10) {
+                timerEl.style.color = "#ff1744"; timerEl.style.textShadow = "0 0 15px rgba(255, 23, 68, 0.7)";
+            } else {
+                timerEl.style.color = "#ffea00"; timerEl.style.textShadow = "0 0 10px rgba(255, 234, 0, 0.5)";
+            }
+        }
+
+        let audioCtx;
+        function initAudio() {
+            if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playSound(type) {
+            if(!audioCtx) return;
+            const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination); const now = audioCtx.currentTime;
+            if (type === 'hit') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(400 + Math.random()*200, now);
+                osc.frequency.exponentialRampToValueAtTime(150, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'merge') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.15);
+                gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.start(now); osc.stop(now + 0.15);
+            } else if (type === 'pop') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.2);
+                gain.gain.setValueAtTime(0.4, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'iceCrack') {
+                osc.type = 'square'; osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'iceShatter') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(1200, now);
+                osc.frequency.exponentialRampToValueAtTime(200, now + 0.2);
+                gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            }
+        }
+
+        const canvasW = 360; const canvasH = 596; 
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, canvasW / canvasH, 0.1, 1000);
+        camera.position.set(0, 19, 4); camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(canvasW, canvasH); renderer.shadowMap.enabled = true;
+        document.getElementById('game-wrapper').appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.9)); 
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(5, 15, 5); dirLight.castShadow = true; scene.add(dirLight);
+
+        // --- DAMALI ZEMİN ---
+        function createCheckerboardTexture() {
+            const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512;
+            const ctx = canvas.getContext('2d'); const step = 512 / GRID_SIZE;
+            for(let y=0; y<GRID_SIZE; y++) {
+                for(let x=0; x<GRID_SIZE; x++) {
+                    ctx.fillStyle = ((x+y)%2 === 0) ? '#292466' : '#20205C'; 
+                    ctx.fillRect(x*step, y*step, step, step);
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas); tex.magFilter = THREE.NearestFilter; return tex;
+        }
+
+        const floorMat = new THREE.MeshStandardMaterial({ map: createCheckerboardTexture(), roughness: 0.8 });
+        const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(GRID_SIZE, GRID_SIZE), floorMat);
+        floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true; scene.add(floorMesh);
+
+        function getPos3D(gridX, gridY) { return { x: gridX - (GRID_SIZE / 2) + 0.5, z: gridY - (GRID_SIZE / 2) + 0.5 }; }
+
+        function createTrail(pos, color) {
+            const t = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.5), new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.5 }));
+            t.position.set(pos.x, 0.05, pos.z); scene.add(t); trails.push({ mesh: t, life: 1.0 });
+        }
+
+        function createExplosion(pos, color) {
+            for(let i=0; i<18; i++) {
+                const p = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 0.15), new THREE.MeshStandardMaterial({ color: color, metalness: 0.1, roughness: 0.2 }));
+                p.position.set(pos.x, 0.5, pos.z);
+                const vel = { x: (Math.random() - 0.5)*0.3, y: Math.random()*0.3, z: (Math.random() - 0.5)*0.3 };
+                scene.add(p); particles.push({ mesh: p, vel: vel, life: 1.0 });
+            }
+        }
+
+        // --- YUVARLAK KÖŞELİ DUVAR ---
+        function createRoundedWallGeometry() {
+            const shape = new THREE.Shape(); const ws = 0.46, wr = 0.12;
+            shape.moveTo(-ws + wr, -ws); shape.lineTo(ws - wr, -ws); shape.quadraticCurveTo(ws, -ws, ws, -ws + wr);
+            shape.lineTo(ws, ws - wr); shape.quadraticCurveTo(ws, ws, ws - wr, ws); shape.lineTo(-ws + wr, ws);
+            shape.quadraticCurveTo(-ws, ws, -ws, ws - wr); shape.lineTo(-ws, -ws + wr); shape.quadraticCurveTo(-ws, -ws, -ws + wr, -ws);
+            const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.8, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: 0.04, bevelThickness: 0.04, curveSegments: 4 });
+            geo.rotateX(-Math.PI / 2); geo.translate(0, 0.04, 0); return geo;
+        }
+        
+        const sharedWallGeo = createRoundedWallGeometry();
+        const sharedWallMat = new THREE.MeshStandardMaterial({ color: 0x4E42AE, metalness: 0.1, roughness: 0.2 }); 
+
+        function createMonsterMesh(colorName, isFrozen) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: colorHex[colorName], metalness: 0.1, roughness: 0.15 });
+            const core = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.88), mat);
+            core.position.y = 0.44; core.castShadow = true; group.add(core);
+
+            const studGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.1, 16);
+            const studPositions = [ [-0.22, 0.88 + 0.05, -0.22], [0.22, 0.88 + 0.05, -0.22], [-0.22, 0.88 + 0.05, 0.22], [0.22, 0.88 + 0.05, 0.22] ];
+            studPositions.forEach(pos => {
+                const stud = new THREE.Mesh(studGeo, mat);
+                stud.position.set(pos[0], pos[1], pos[2]); stud.castShadow = true; group.add(stud);
+            });
+
+            const conns = {};
+            const sideGeoH = new THREE.BoxGeometry(0.88, 0.88, 0.12), sideGeoV = new THREE.BoxGeometry(0.12, 0.88, 0.88);
+            const dirs = { t: [0,0.44,-0.44,sideGeoH], b: [0,0.44,0.44,sideGeoH], l: [-0.44,0.44,0,sideGeoV], r: [0.44,0.44,0,sideGeoV] };
+            for(let d in dirs) {
+                const c = new THREE.Mesh(dirs[d][3], mat); c.position.set(dirs[d][0], dirs[d][1], dirs[d][2]);
+                c.visible = false; group.add(c); conns[d] = c;
+            }
+
+            // BUZ EKLENTİSİ
+            let iceMesh = null;
+            if (isFrozen) {
+                const iceMat = new THREE.MeshPhysicalMaterial({ color: 0xa5f3fc, transparent: true, opacity: 0.6, roughness: 0.1, metalness: 0.5 });
+                iceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.96, 0.96), iceMat);
+                iceMesh.position.y = 0.48; group.add(iceMesh);
+            }
+
+            return { group, conns, iceMesh };
+        }
+
+        let sceneObjects = [];
+        function loadLevel(index) {
+            initAudio(); isMoving = false; 
+            sceneObjects.forEach(obj => scene.remove(obj)); sceneObjects = [];
+            trails.forEach(t => scene.remove(t.mesh)); trails = [];
+            document.getElementById('eyes-layer').innerHTML = '';
+            walls = []; monsters = [];
+            
+            const layout = levels[index]; let idCnt = 1;
+            for (let y = 0; y < layout.length; y++) {
+                let row = layout[y].split(' ');
+                for (let x = 0; x < row.length; x++) {
+                    const pos = getPos3D(x, y);
+                    let char = row[x];
+                    
+                    if (char === 'W') {
+                        const w = new THREE.Mesh(sharedWallGeo, sharedWallMat);
+                        w.position.set(pos.x, 0, pos.z); w.castShadow = true; w.receiveShadow = true;
+                        scene.add(w); sceneObjects.push(w);
+                        walls.push({ x, y });
+                    } else {
+                        // "G2" formatını ayrıştır (Renk=G, Can=2)
+                        let colorChar = char[0];
+                        let healthStr = char.substring(1);
+                        let iceHealth = healthStr ? parseInt(healthStr) : 0;
+                        let isFrozen = iceHealth > 0;
+
+                        if (charToColor[colorChar]) {
+                            const { group, conns, iceMesh } = createMonsterMesh(charToColor[colorChar], isFrozen);
+                            group.position.set(pos.x, 0, pos.z); scene.add(group); sceneObjects.push(group);
+                            
+                            const eye = document.createElement('div'); eye.className = 'monster-eyes'; eye.innerText = "👀";
+                            document.getElementById('eyes-layer').appendChild(eye);
+                            const randomRot = (Math.random() - 0.5) * 80; 
+
+                            let iceLabel = null;
+                            if (isFrozen) {
+                                eye.style.opacity = '0.3'; // Buzluyken gözler silik
+                                iceLabel = document.createElement('div');
+                                iceLabel.className = 'ice-label';
+                                iceLabel.innerText = iceHealth;
+                                document.getElementById('eyes-layer').appendChild(iceLabel);
+                            }
+
+                            monsters.push({ 
+                                id: idCnt++, x, y, color: charToColor[colorChar], group: `g_${idCnt}`, 
+                                mesh: group, conns, eye, eyeRot: randomRot, exploding: false, scaleState: 1.0, bumpPhase: 'none',
+                                frozen: isFrozen, iceHealth: iceHealth, iceMesh: iceMesh, iceLabel: iceLabel
+                            });
+                        }
+                    }
+                }
+            }
+            document.getElementById('level-indicator').innerText = `BÖLÜM ${index + 1}`;
+            startTimer(levelTimes[index]); updateVisuals();
+        }
+
+        const sidebar = document.getElementById('level-list');
+        levels.forEach((lvl, idx) => {
+            const btn = document.createElement('button'); btn.className = 'level-btn';
+            btn.innerHTML = `Bölüm ${idx + 1} <span class="play-icon">Oyna</span>`;
+            btn.onclick = () => { currentLevel = idx; loadLevel(currentLevel); };
+            sidebar.appendChild(btn);
+        });
+
+        function updateVisuals() {
+            monsters.forEach(m => {
+                if(m.exploding) return;
+                // Buzlu olanlar etraflarıyla bağ kuramaz
+                m.conns.t.visible = !m.frozen && monsters.some(n => n.group === m.group && n.x === m.x && n.y === m.y - 1 && !n.frozen);
+                m.conns.b.visible = !m.frozen && monsters.some(n => n.group === m.group && n.x === m.x && n.y === m.y + 1 && !n.frozen);
+                m.conns.l.visible = !m.frozen && monsters.some(n => n.group === m.group && n.x === m.x - 1 && n.y === m.y && !n.frozen);
+                m.conns.r.visible = !m.frozen && monsters.some(n => n.group === m.group && n.x === m.x + 1 && n.y === m.y && !n.frozen);
+            });
+        }
+
+        function mergeAdjacent() {
+            let changed = true, didMerge = false;
+            while(changed) {
+                changed = false;
+                for (let i = 0; i < monsters.length; i++) {
+                    for (let j = i + 1; j < monsters.length; j++) {
+                        let m1 = monsters[i], m2 = monsters[j];
+                        // Buzlu bloklar birleşemez!
+                        if (!m1.frozen && !m2.frozen && m1.color === m2.color && m1.group !== m2.group) {
+                            if ((Math.abs(m1.x - m2.x) === 1 && m1.y === m2.y) || (Math.abs(m1.y - m2.y) === 1 && m1.x === m2.x)) {
+                                let oldG = m2.group, newG = m1.group;
+                                monsters.forEach(m => { if(m.group === oldG) m.group = newG; });
+                                changed = true; didMerge = true;
+                            }
+                        }
+                    }
+                }
+            }
+            return didMerge;
+        }
+
+        // --- BUZ KIRMA MANTIĞI ---
+        function damageIce() {
+            let shattered = false, hit = false;
+            monsters.forEach(m => {
+                if (m.frozen) {
+                    m.iceHealth--;
+                    if (m.iceHealth <= 0) {
+                        // Özgür kal!
+                        m.frozen = false;
+                        m.mesh.remove(m.iceMesh);
+                        if (m.iceLabel) m.iceLabel.remove();
+                        m.eye.style.opacity = '1';
+                        createExplosion(m.mesh.position, 0xa5f3fc); // Buz kırılma efekti
+                        shattered = true;
+                    } else {
+                        // Sadece çatla/hasar al
+                        m.iceLabel.innerText = m.iceHealth;
+                        m.iceMesh.scale.setScalar(1.1);
+                        setTimeout(() => { if (m.frozen && m.iceMesh) m.iceMesh.scale.setScalar(1.0); }, 150);
+                        hit = true;
+                    }
+                }
+            });
+            if (shattered) setTimeout(() => playSound('iceShatter'), 200);
+            else if (hit) setTimeout(() => playSound('iceCrack'), 200);
+        }
+
+        const raycaster = new THREE.Raycaster(); const mouseVec = new THREE.Vector2(); let sX, sY, selM = null;
+
+        renderer.domElement.addEventListener('pointerdown', (e) => {
+            initAudio(); if (isMoving) return;
+            const rect = renderer.domElement.getBoundingClientRect();
+            mouseVec.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            mouseVec.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            raycaster.setFromCamera(mouseVec, camera);
+            const hits = raycaster.intersectObjects(monsters.map(m => m.mesh), true);
+            if (hits.length > 0) {
+                let obj = hits[0].object; while(obj.parent && obj.parent.type === "Group") obj = obj.parent;
+                selM = monsters.find(m => m.mesh === obj); 
+                // Donmuş blok seçilemez
+                if (selM && selM.frozen) selM = null;
+                else if (selM) { sX = e.clientX; sY = e.clientY; }
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (!selM || isMoving) return;
+            const dX = e.clientX - sX, dY = e.clientY - sY;
+            if (Math.abs(dX) > 30 || Math.abs(dY) > 30) {
+                if (Math.abs(dX) > Math.abs(dY)) move(dX > 0 ? 1 : -1, 0); else move(0, dY > 0 ? 1 : -1);
+            }
+            selM = null;
+        });
+
+        async function move(dx, dy) {
+            isMoving = true; let targetG = selM.group, changed = true, didMove = false, didMergeCrash = false;
+
+            while (changed) {
+                changed = false; const members = monsters.filter(m => m.group === targetG); let canMove = true;
+                members.forEach(m => {
+                    let nx = m.x + dx, ny = m.y + dy;
+                    if (nx < 0 || nx >= GRID_SIZE || ny < 0 || ny >= GRID_SIZE || walls.some(w => w.x === nx && w.y === ny)) canMove = false;
+                    const obs = monsters.find(o => o.x === nx && o.y === ny && o.group !== targetG);
+                    if (obs) {
+                        canMove = false;
+                        // Ne engel ne de biz donmuş olmamalıyız ki birleşebilelim
+                        if (obs.color === m.color && !obs.frozen && !m.frozen) {
+                            let oldG = targetG; targetG = obs.group;
+                            monsters.forEach(curr => { if(curr.group === oldG) curr.group = targetG; });
+                            didMergeCrash = true;
+                        }
+                    }
+                });
+                if (canMove) { members.forEach(m => { m.x += dx; m.y += dy; }); changed = true; didMove = true; }
+            }
+            
+            let didMergeAdj = mergeAdjacent(); updateVisuals();
+            
+            let anyMergeThisTurn = didMergeCrash || didMergeAdj;
+            if (anyMergeThisTurn) {
+                setTimeout(() => playSound('merge'), 300);
+                damageIce(); // BİRLEŞME OLDU, BUZLARI KIR!
+            }
+            else if (didMove) setTimeout(() => playSound('hit'), 300);
+
+            await new Promise(r => setTimeout(r, 400)); await checkMatches();
+            
+            if (monsters.length === 0) {
+                clearInterval(timerInterval); currentLevel = (currentLevel + 1) % levels.length;
+                setTimeout(() => loadLevel(currentLevel), 1200);
+            } else if (timeLeft > 0) { isMoving = false; }
+        }
+
+        async function checkMatches() {
+            const counts = {}; 
+            // Sadece donmamış blokları say
+            monsters.forEach(m => { if (!m.frozen) counts[m.group] = (counts[m.group] || 0) + 1; });
+            const toPop = Object.keys(counts).filter(g => counts[g] >= 3);
+            if (toPop.length > 0) {
+                setTimeout(() => playSound('pop'), 100); 
+                toPop.forEach(g => {
+                    monsters.filter(m => m.group === g).forEach(m => {
+                        m.exploding = true; m.bumpPhase = 'up'; m.eye.style.opacity = '0';
+                        createExplosion(m.mesh.position, colorHex[m.color]);
+                    });
+                });
+                await new Promise(r => setTimeout(r, 600)); monsters = monsters.filter(m => !m.exploding);
+            }
+        }
+
+        const projV = new THREE.Vector3();
+        function animate() {
+            requestAnimationFrame(animate);
+            for(let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i]; p.mesh.position.add(p.vel);
+                p.vel.y -= 0.012; p.life -= 0.025; p.mesh.scale.setScalar(Math.max(0, p.life));
+                if(p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+            }
+            for(let i = trails.length - 1; i >= 0; i--) {
+                let t = trails[i]; t.life -= 0.03; t.mesh.scale.setScalar(Math.max(0, t.life));
+                t.mesh.material.opacity = t.life * 0.5;
+                if(t.life <= 0) { scene.remove(t.mesh); trails.splice(i, 1); }
+            }
+            monsters.forEach(m => {
+                const t3D = getPos3D(m.x, m.y);
+                const distX = Math.abs(t3D.x - m.mesh.position.x), distZ = Math.abs(t3D.z - m.mesh.position.z);
+                if ((distX > 0.1 || distZ > 0.1) && Math.random() > 0.5 && !m.exploding && !m.frozen) createTrail(m.mesh.position, colorHex[m.color]);
+                
+                m.mesh.position.x += (t3D.x - m.mesh.position.x) * 0.22; m.mesh.position.z += (t3D.z - m.mesh.position.z) * 0.22;
+                
+                if (m.exploding) {
+                    if (m.bumpPhase === 'up') { m.scaleState += 0.08; if (m.scaleState >= 1.25) m.bumpPhase = 'down'; } 
+                    else if (m.bumpPhase === 'down') { m.scaleState -= 0.15; if (m.scaleState <= 0) { m.scaleState = 0; m.mesh.visible = false; } }
+                    m.mesh.scale.setScalar(m.scaleState);
+                }
+                
+                projV.set(m.mesh.position.x, 0.8, m.mesh.position.z).project(camera);
+                const px = (projV.x * 0.5 + 0.5) * canvasW, py = -(projV.y * 0.5 - 0.5) * canvasH;
+                
+                if (m.frozen && m.iceLabel) {
+                    m.iceLabel.style.transform = `translate(-50%, -50%) translate(${px}px, ${py}px)`;
+                }
+                m.eye.style.transform = `translate(-50%, -50%) translate(${px}px, ${py}px) rotate(${m.eyeRot}deg)`;
+            });
+            renderer.render(scene, camera);
+        }
+        window.addEventListener('keydown', (e) => { if(e.key.toLowerCase()==='r' && !isMoving) loadLevel(currentLevel); });
+        loadLevel(currentLevel); animate();
+    </script>
+</body>
+</html>

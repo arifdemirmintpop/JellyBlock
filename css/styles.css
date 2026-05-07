@@ -1,0 +1,91 @@
+body {
+    display: flex; flex-direction: row; align-items: center; justify-content: center;
+    height: 100vh; margin: 0;
+    background-color: #1D1B47;
+    background-image: linear-gradient(to bottom, #1D1B47 0%, #382F82 50%, #1D1B47 100%);
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: white; overflow: hidden; user-select: none;
+}
+
+/* --- SOL MENÜ --- */
+#sidebar {
+    position: absolute; left: 40px; top: 50%; transform: translateY(-50%);
+    width: 240px; background: #1e1b4b; padding: 20px; border-radius: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.6); border: 2px solid #312e81;
+    display: flex; flex-direction: column; gap: 10px; z-index: 50;
+    max-height: 80vh;
+}
+#sidebar h2 { margin: 0 0 10px 0; font-size: 24px; color: #ffea00; text-align: center; border-bottom: 2px solid #312e81; padding-bottom: 10px; }
+
+#level-list {
+    display: flex; flex-direction: column; gap: 8px; overflow-y: auto; padding-right: 5px;
+}
+#level-list::-webkit-scrollbar { width: 6px; }
+#level-list::-webkit-scrollbar-thumb { background-color: #4338ca; border-radius: 4px; }
+
+.level-btn {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #312e81; padding: 12px 15px; border-radius: 12px; flex-shrink: 0;
+    cursor: pointer; transition: all 0.2s; border: 2px solid transparent; color: white; font-weight: bold; font-size: 15px;
+}
+.level-btn:hover { background: #4338ca; transform: translateX(4px); border-color: #ffea00; }
+.level-btn .play-icon { background: #ffea00; color: #1e1b4b; padding: 4px 8px; border-radius: 8px; font-size: 11px; text-transform: uppercase; font-weight: 900; }
+
+/* --- TELEFON ÇERÇEVESİ --- */
+#phone-container {
+    position: relative; width: 360px; height: 740px;
+    border: 14px solid #000; border-radius: 40px;
+    background: #1e1b4b;
+    box-shadow: 0 0 0 2px #312e81, 0 30px 60px rgba(0,0,0,0.8);
+    display: flex; flex-direction: column; overflow: hidden;
+}
+#phone-container::before {
+    content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 130px; height: 28px; background: #000;
+    border-bottom-left-radius: 18px; border-bottom-right-radius: 18px; z-index: 30;
+}
+
+/* --- TELEFON ÜST BARI --- */
+#phone-header {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 120px; background: #0f172a; border-bottom: 3px solid #1e3a8a; z-index: 20;
+    box-sizing: border-box; padding: 10px 12px 8px; gap: 6px;
+}
+#header-top {
+    display: flex; align-items: center; justify-content: center; width: 100%; position: relative;
+}
+#level-indicator {
+    position: absolute; left: 0;
+    color: #94a3b8; font-weight: 800; font-size: 1em; letter-spacing: 1px;
+}
+#timer-indicator {
+    color: #ffea00; font-weight: 900; font-size: 2em; font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 15px rgba(255, 234, 0, 0.4);
+}
+#orders-bar {
+    display: flex; flex-direction: row; align-items: center; justify-content: center;
+    gap: 6px; flex-wrap: wrap; width: 100%;
+}
+.order-badge {
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,0.1); border-radius: 8px; padding: 3px 10px;
+    font-size: 13px; font-weight: 900; color: white; transition: opacity 0.3s;
+}
+.order-badge .ob-swatch {
+    width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0;
+}
+.order-badge.done { opacity: 0.35; }
+.order-badge.done .ob-count::after { content: ' ✓'; }
+
+#game-wrapper { position: relative; flex: 1; width: 100%; overflow: hidden; background: #1e1b4b; }
+canvas { display: block; width: 100%; height: 100%; }
+
+#eyes-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+.monster-eyes { position: absolute; font-size: 22px; text-shadow: 0 3px 6px rgba(0,0,0,0.8); transition: opacity 0.2s; }
+
+.ice-label {
+    position: absolute; font-size: 28px; font-weight: 900; color: #cffafe;
+    text-shadow: 0 0 12px #0ea5e9, 0 3px 5px rgba(0,0,0,0.8);
+    transition: transform 0.1s; z-index: 15;
+}
+
+#phone-footer { text-align: center; padding: 15px; font-size: 0.9em; font-weight: bold; color: #818cf8; background: #0f172a; border-top: 3px solid #1e3a8a; }
